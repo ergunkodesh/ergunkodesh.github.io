@@ -18,13 +18,13 @@
     },
     bethmessiah: {
       kind: 'audio',
-      feed: 'data/bethmessiah.json',
-      // On its own website the list comes straight from Tithely's podcast feed, always current.
+      feed: '../bethmessiah/data/messages.json',
+      // On its own website a new recording comes straight from Tithely's podcast feed.
       live: { host: /(^|\.)bethmessiah\.us$/, path: '/podcasts/messages.rss' },
       posted: '',
       all: ['https://bethmessiah.us/podcasts/messages', 'All messages on bethmessiah.us'],
       photo: {
-        src: 'img/beth-messiah-service-1200.jpg', small: 'img/beth-messiah-service-640.jpg',
+        src: '../bethmessiah/img/scroll-carried-1200.webp', small: '../bethmessiah/img/scroll-carried-640.webp',
         alt: 'The Torah scroll, in its blue cover, carried through the congregation at Beth Messiah',
       },
     },
@@ -54,8 +54,8 @@
   const long = (date) => when(date, { month: 'long', day: 'numeric', year: 'numeric' }).replace(' ', '\u00a0');
   const https = (url) => (/^https:\/\//.test(url ?? '') ? url : undefined);
 
-  async function get(url) {
-    const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+  async function get(url, options) {
+    const res = await fetch(url, { signal: AbortSignal.timeout(12000), ...options });
     if (!res.ok) throw new Error(`${url} answered ${res.status}`);
     return res;
   }
@@ -73,17 +73,51 @@
     });
   }
 
-  async function load(church) {
-    const saved = async () => (await (await get(new URL(church.feed, base))).json()).messages;
-    let list;
-    if (church.live?.host.test(location.hostname)) {
-      list = await fromPodcast(church.live.path).catch(() => []);
+  async function load(church, first) {
+    let now = Date.now();
+    const saved = async () => {
+      const res = await get(new URL(church.feed, base), { cache: 'no-cache' });
+      // The website's own clock, for a visitor whose clock is wrong. Another website can't read it and uses the visitor's.
+      now = Date.parse(res.headers.get('date')) || now;
+      return (await res.json()).messages;
+    };
+    const onSite = church.live?.host.test(location.hostname);
+    // On that website the podcast alone is enough to begin with. After that, what is on the page stays until the list can be read.
+    const [list] = await Promise.all([onSite && first ? saved().catch(() => []) : saved(),
+      onSite && fromPodcast(church.live.path).then((items) => { church.heard = items; }, () => {})]);
+    const all = [...list, ...(church.heard ?? []).filter((f) => !list.some((m) => m.link === f.link || m.audio === f.audio))]
+      .filter((m) => m.title && /^\d{4}-\d\d-\d\d$/.test(m.date))
+      .map((m) => ({ ...m, video: /^[\w-]{11}$/.test(m.video) ? m.video : undefined, audio: https(m.audio) }));
+    return { list: all.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)), now };
+  }
+
+  // A video is not on the page before its start time. That is an exact moment, so the visitor's time
+  // zone does not matter. A recording of the same message plays at once. A start time that can't be
+  // read, such as a slip in editing by hand, keeps the video waiting.
+  const starts = (m) => (!m.starts ? 0 : /^\S+T\S+Z$/.test(m.starts) ? Date.parse(m.starts) : NaN);
+  const ready = (list, now) => list.map((m) => (starts(m) <= now ? m : { ...m, video: undefined }));
+  // Reads the list now, when the next video begins, when someone comes back to the page, and every ten
+  // minutes. So a page left open also learns of a Premiere that was added, moved or canceled, and no
+  // video appears on the word of an old list. When the list can't be read, or show() says no, it looks
+  // again a minute later.
+  function follow(read, show, fail) {
+    let seen; let timer;
+    async function look() {
+      let next = 60_000;
+      try {
+        const { list, now } = await read(seen === undefined);
+        const messages = ready(list, now);
+        const all = JSON.stringify(messages);
+        if (all === seen || show(messages, now) !== false) {
+          seen = all;
+          next = Math.max(1000, Math.min(600_000, ...list.map((m) => starts(m) - now).filter((ms) => ms > 0)));
+        }
+      } catch (error) { if (seen === undefined) { fail(error); return; } }
+      clearTimeout(timer);
+      timer = setTimeout(look, next);
     }
-    if (!list?.length) list = await saved();
-    list = list.filter((m) => m.title && /^\d{4}-\d\d-\d\d$/.test(m.date)
-      && (church.kind === 'video' ? /^[\w-]{11}$/.test(m.video) : https(m.audio)));
-    if (!list.length) throw new Error('no messages');
-    return list.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+    look();
   }
 
   // YouTube keeps every picture in four sizes. Two have black bars, which the 16:9 crop removes.
@@ -113,26 +147,30 @@
     return box;
   }
 
-  function build(root, church, messages) {
+  function build(church, messages, now) {
     const video = church.kind === 'video';
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
     const [newest] = messages;
-    const recent = Date.now() - new Date(newest.date) < 22 * 864e5;
+    const recent = now - new Date(newest.date) < 22 * 864e5;
     const by = (m, date, gap) => el('p', { className: 'by' }, m.speaker, m.speaker ? gap : '', date);
 
-    const shell = el('div', { className: church.kind });
+    const shell = el('div');
     const screen = el('div', { className: 'screen' });
     const words = el('div', { className: 'words' });
     const actions = el('div', { className: 'actions' });
-    const stage = el('section', { className: 'stage' }, video ? el('div', {}, screen, actions) : screen, words);
+    const stage = el('section', { className: 'stage' });
     stage.setAttribute('aria-labelledby', 'now');
 
+    let playing;
     function show(message, from) {
+      if (from) playing?.();
+      shell.className = message.video ? 'video' : 'audio';
+      stage.replaceChildren(message.video ? el('div', {}, screen, actions) : screen, words);
       const title = el('h2', { id: 'now', tabIndex: -1 }, headline(message.title));
       const label = el('p', { className: 'label' }, from ? 'Now playing' : recent ? 'Latest message' : 'From our messages');
       words.replaceChildren(label, title, by(message, church.posted + long(message.date), el('br')), message.summary ? el('p', {}, text(message.summary)) : '');
-      if (!video) {
-        words.append(player(message));
+      if (message.audio) words.append(player(message));
+      if (!message.video) {
         const { src, small, alt } = church.photo;
         screen.replaceChildren(el('img', { alt, sizes: '(min-width: 60rem) 50vw, 100vw', srcset: `${new URL(small, base)} 640w, ${new URL(src, base)} 1200w`, src: new URL(src, base).href }));
         return;
@@ -151,7 +189,7 @@
       };
       actions.replaceChildren(el('a', { href: watch }, 'Watch on YouTube'));
       if (from) {
-        actions.append(el('button', { type: 'button', className: 'plain', onclick: () => { from.focus({ preventScroll: true }); from.closest('.tile').scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); } }, 'Back to the list'));
+        actions.append(el('button', { type: 'button', className: 'plain', onclick: () => { from.focus({ preventScroll: true }); from.closest('li').scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); } }, 'Back to the list'));
         start();
         stage.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
         title.focus({ preventScroll: true });
@@ -178,12 +216,14 @@
           by(message, church.posted + when(message.date, { month: 'short', day: 'numeric', year: 'numeric' }), el('br'))));
     }
 
-    let playing;
     function row(message) {
+      const watch = message.video && el('button', { type: 'button', className: 'button listen', onclick: () => show(message, watch) }, icon(), 'Watch');
+      watch?.setAttribute('aria-label', `Watch ${message.title}`);
       const button = el('button', { type: 'button', className: 'button listen' }, icon(), 'Listen');
       button.setAttribute('aria-label', `Listen to ${message.title}`);
       const item = el('li', {}, el('div', {}, el('h4', {}, headline(message.title)),
-        by(message, when(message.date, { month: 'long', day: 'numeric' }), ', ')), button);
+        by(message, when(message.date, { month: 'long', day: 'numeric' }), ', ')),
+      watch ? el('div', { className: 'actions' }, watch, message.audio && button) : button);
       button.addEventListener('click', () => {
         playing?.();
         const box = player(message, () => { button.hidden = false; }); // Listen comes back, to try again
@@ -230,7 +270,7 @@
       const left = found.length - visible.length;
       more.hidden = !left;
       more.textContent = `Show ${Math.min(left, STEP)} more`;
-      if (focusFrom !== undefined) list.querySelectorAll('.tile a, .listen')[focusFrom]?.focus();
+      if (focusFrom !== undefined) list.querySelectorAll('li')[focusFrom]?.querySelector('a, button')?.focus();
     }
     more.addEventListener('click', () => { const from = shown; shown += STEP; draw(from); });
     for (const box of [search, who]) box.addEventListener('input', () => { shown = FIRST; draw(); });
@@ -244,22 +284,35 @@
     show(newest);
     draw();
     shell.append(stage, rest);
-    root.append(shell);
+    return shell;
   }
 
-  async function start(place, church) {
-    try {
-      const [css, messages] = await Promise.all([get(new URL('sermons.css', base)).then((r) => r.text()), load(church)]);
-      for (const [family, weight, file] of [['Sermons Montserrat', '700', 'montserrat-bold'], ['Sermons Mulish', '400', 'mulish-regular'], ['Sermons Mulish', '700', 'mulish-bold']]) {
-        document.fonts.add(new FontFace(family, `url("${new URL(`fonts/${file}.woff2`, base)}") format("woff2")`, { weight, display: 'swap' }));
+  function start(place, church) {
+    let css; let root; let shell;
+    const style = get(new URL('sermons.css', base)).then((r) => r.text()).then((text) => { css = text; });
+    // Someone who is watching, listening, searching or far down the list is left alone.
+    const busy = () => root.querySelector('iframe, select:focus, :focus-visible') || root.querySelectorAll('li').length > FIRST
+      || [...root.querySelectorAll('input, select')].some((box) => box.value)
+      || [...root.querySelectorAll('audio')].some((box) => !box.paused || (box.currentTime && !box.ended));
+    follow(async (first) => (await Promise.all([load(church, first), style]))[0], (messages, now) => {
+      if (shell && busy()) return false;
+      const shown = messages.filter((m) => m.video || (church.kind === 'audio' && m.audio));
+      if (!shown.length) throw new Error('no messages');
+      const next = build(church, shown, now);
+      if (shell) shell.replaceWith(next);
+      else {
+        for (const [family, weight, file] of [['Sermons Montserrat', '700', 'montserrat-bold'], ['Sermons Mulish', '400', 'mulish-regular'], ['Sermons Mulish', '700', 'mulish-bold']]) {
+          document.fonts.add(new FontFace(family, `url("${new URL(`fonts/${file}.woff2`, base)}") format("woff2")`, { weight, display: 'swap' }));
+        }
+        root = place.attachShadow({ mode: 'open' });
+        root.append(el('style', {}, css), next);
       }
-      const root = place.attachShadow({ mode: 'open' });
-      root.append(el('style', {}, css));
-      build(root, church, messages);
-    } catch (error) {
+      shell = next;
+      return true;
+    }, (error) => {
       console.warn('Message list not shown:', error.message); // the text already in the page stays
       place.style.minHeight = 'auto'; // no list is coming, so its space closes up
-    }
+    });
   }
 
   for (const [name, church] of Object.entries(churches)) {

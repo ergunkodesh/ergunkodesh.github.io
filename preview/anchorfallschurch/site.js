@@ -30,11 +30,13 @@
     next.hidden = false;
   }
 
-  // The home page names the same newest message as the Sermons page, from the same file.
+  // The home page names the same newest message as the Sermons page, from the same file, and like
+  // that page not before its start time. sermons.js explains the clock and when it looks again.
   const latest = document.querySelector('[data-latest]');
   if (latest) {
-    fetch('data/anchorfalls.json').then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.status)))).then(({ messages }) => {
-      const [m] = messages.toSorted((a, b) => b.date.localeCompare(a.date));
+    let timer;
+    const starts = (m) => (!m.starts ? 0 : /^\S+T\S+Z$/.test(m.starts) ? Date.parse(m.starts) : NaN);
+    const show = (m) => {
       if (!m || m.video === latest.dataset.latest || !/^[\w-]{11}$/.test(m.video)) return;
       const date = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', dateStyle: 'long' }).format(new Date(`${m.date}T00:00Z`));
       latest.querySelector('h2').textContent = m.title;
@@ -43,7 +45,23 @@
       const picture = latest.querySelector('img');
       picture.removeAttribute('srcset');
       picture.src = `https://i.ytimg.com/vi/${m.video}/maxresdefault.jpg`;
-    }).catch(() => {}); // the message already on the page stays
+      latest.dataset.latest = m.video;
+    };
+    const look = async () => {
+      let next = 60_000;
+      try {
+        const res = await fetch('data/anchorfalls.json', { cache: 'no-cache', signal: AbortSignal.timeout(12_000) });
+        if (!res.ok) throw new Error(res.status);
+        const now = Date.parse(res.headers.get('date')) || Date.now();
+        const { messages } = await res.json();
+        show(messages.filter((m) => starts(m) <= now).sort((a, b) => b.date.localeCompare(a.date))[0]);
+        next = Math.max(1000, Math.min(600_000, ...messages.map((m) => starts(m) - now).filter((ms) => ms > 0)));
+      } catch { /* the message already on the page stays */ }
+      clearTimeout(timer);
+      timer = setTimeout(look, next);
+    };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+    look();
   }
 
   for (const form of document.querySelectorAll('form[data-demo]')) {

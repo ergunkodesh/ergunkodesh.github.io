@@ -1,5 +1,5 @@
-// Messages, from data/messages.json here. On bethmessiah.us itself the list comes from that
-// site's own podcast feed, so a new message shows up when staff upload it.
+// Messages, from data/messages.json here. A message is a recording, a video, or both.
+// On bethmessiah.us itself new recordings also come from that site's own podcast feed.
 //
 //   <div data-messages="latest">…</div>   the newest message
 //   <div data-messages="all">…</div>      the newest message, search, and the list by month
@@ -21,6 +21,8 @@
     node.append(...children);
     return node;
   }
+  // The buttons' own display style would keep them on the page.
+  const hide = (node, yes) => { node.hidden = yes; node.style.display = yes ? 'none' : ''; };
   const icon = () => document.createRange().createContextualFragment('<svg viewBox="0 0 8 9" aria-hidden="true"><path d="M0 0l8 4.5L0 9z"/></svg>');
   const curly = (s) => s.replace(/(^|[\s([“])"/g, '$1“').replace(/"/g, '”').replace(/(^|[\s([“])'/g, '$1‘').replace(/'/g, '’');
   const when = (date, options) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options }).format(new Date(`${date}T00:00Z`));
@@ -30,8 +32,8 @@
     .replace(/\([^)]{1,18}\)/g, (part) => part.replace(/ /g, '\u00a0'));
   const https = (url) => /^https:\/\//.test(url ?? '');
 
-  async function get(url) {
-    const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+  async function get(url, options) {
+    const res = await fetch(url, { signal: AbortSignal.timeout(12000), ...options });
     if (!res.ok) throw new Error(`${url} answered ${res.status}`);
     return res;
   }
@@ -47,19 +49,72 @@
       };
     });
   }
-  async function load() {
-    let list = onSite ? await fromPodcast().catch(() => []) : [];
-    if (!list.length) list = (await (await get(new URL('data/messages.json', base))).json()).messages;
-    list = list.filter((m) => m.title && /^\d{4}-\d\d-\d\d$/.test(m.date) && https(m.audio))
-      .map((m) => ({ ...m, title: curly(m.title), speaker: titles[m.speaker] ?? m.speaker }));
-    if (!list.length) throw new Error('no messages');
-    return list.sort((a, b) => b.date.localeCompare(a.date));
+  let heard = []; // what the podcast last said
+  async function load(first) {
+    let now = Date.now();
+    const saved = async () => {
+      const res = await get(new URL('data/messages.json', base), { cache: 'no-cache' });
+      // The website's own clock, for a visitor whose clock is wrong. Another website can't read it and uses the visitor's.
+      now = Date.parse(res.headers.get('date')) || now;
+      return (await res.json()).messages;
+    };
+    // Here the podcast alone is enough to begin with. After that, what is on the page stays until the list can be read.
+    const [list] = await Promise.all([onSite && first ? saved().catch(() => []) : saved(),
+      onSite && fromPodcast().then((items) => { heard = items; }, () => {})]);
+    const all = [...list, ...heard.filter((f) => !list.some((m) => m.link === f.link || m.audio === f.audio))]
+      .filter((m) => m.title && /^\d{4}-\d\d-\d\d$/.test(m.date))
+      .map((m) => ({ ...m, title: curly(m.title), speaker: titles[m.speaker] ?? m.speaker,
+        video: /^[\w-]{11}$/.test(m.video) ? m.video : undefined, audio: https(m.audio) ? m.audio : undefined }));
+    return { list: all.sort((a, b) => b.date.localeCompare(a.date)), now };
   }
 
-  // One recording at a time. Nothing downloads until someone asks for it.
-  document.addEventListener('play', (event) => {
-    for (const other of document.querySelectorAll('audio')) if (other !== event.target) other.pause();
-  }, true);
+  // A video is not on the page before its start time. That is an exact moment, so the visitor's time
+  // zone does not matter. A recording of the same message plays at once. A start time that can't be
+  // read, such as a slip in editing by hand, keeps the video waiting.
+  const starts = (m) => (!m.starts ? 0 : /^\S+T\S+Z$/.test(m.starts) ? Date.parse(m.starts) : NaN);
+  const ready = (list, now) => list.map((m) => (starts(m) <= now ? m : { ...m, video: undefined }));
+  // Reads the list now, when the next video begins, when someone comes back to the page, and every ten
+  // minutes. So a page left open also learns of a Premiere that was added, moved or canceled, and no
+  // video appears on the word of an old list. When the list can't be read, or show() says no, it looks
+  // again a minute later.
+  function follow(read, show, fail) {
+    let seen; let timer;
+    async function look() {
+      let next = 60_000;
+      try {
+        const { list, now } = await read(seen === undefined);
+        const messages = ready(list, now);
+        const all = JSON.stringify(messages);
+        if (all === seen || show(messages, now) !== false) {
+          seen = all;
+          next = Math.max(1000, Math.min(600_000, ...list.map((m) => starts(m) - now).filter((ms) => ms > 0)));
+        }
+      } catch (error) { if (seen === undefined) { fail(error); return; } }
+      clearTimeout(timer);
+      timer = setTimeout(look, next);
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+    look();
+  }
+
+  // One recording or video at a time. Nothing downloads until someone asks for it.
+  let closeFilm;
+  function quiet(except) {
+    for (const other of document.querySelectorAll('audio')) if (other !== except) other.pause();
+    closeFilm?.();
+  }
+  document.addEventListener('play', (event) => quiet(event.target), true);
+  function film(message, onClose) {
+    quiet();
+    const frame = el('iframe', {
+      title: `Video: ${message.title}`, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowFullscreen: true,
+      referrerPolicy: 'strict-origin-when-cross-origin',
+      src: `https://www.youtube-nocookie.com/embed/${message.video}?autoplay=1&rel=0&playsinline=1`,
+    });
+    Object.assign(frame.style, { display: 'block', width: '100%', aspectRatio: '16 / 9', marginTop: '.75rem', border: '0' });
+    closeFilm = () => { closeFilm = undefined; frame.remove(); onClose(); };
+    return frame;
+  }
   function player({ title, audio, link }, onFail) {
     const box = el('audio', { controls: true, preload: 'none', src: audio, 'aria-label': title });
     box.addEventListener('error', () => {
@@ -72,9 +127,9 @@
   }
   function start(control, message) {
     control.parentElement.querySelector('.trouble')?.remove();
-    const box = player(message, () => { control.hidden = false; });
+    const box = player(message, () => hide(control, false));
     control.after(box);
-    control.hidden = true;
+    hide(control, true);
     box.focus();
     box.play().catch(() => {});
   }
@@ -93,18 +148,33 @@
   // Rabbis whose portrait stands beside their newest message on the Messages page.
   const faces = { 'Rabbi Jim Susler': 'team-jim.webp', 'Rabbi Frank Susler': 'team-frank.webp' };
 
-  function newest(message, heading, link) {
-    const recent = Date.now() - new Date(message.date) < 22 * 864e5;
+  function choice(verb, message, act) {
+    const button = el('button', { type: 'button', className: 'listen' }, icon(), verb);
+    button.style.marginInlineEnd = '1.5rem';
+    button.setAttribute('aria-label', `${verb === 'Watch' ? 'Watch' : 'Listen to'} ${message.title}`);
+    button.addEventListener('click', act ?? (() => start(button, message)));
+    return button;
+  }
+
+  function newest(message, heading, now, link) {
+    const recent = now - new Date(message.date) < 22 * 864e5;
     const sound = el('div', { className: 'sound' });
     const disc = el('button', { type: 'button', className: 'disc' });
     disc.append(document.createRange().createContextualFragment('<svg class="go" viewBox="0 0 8 9" aria-hidden="true"><path d="M0 0l8 4.5L0 9z"/></svg><svg class="hold" viewBox="0 0 8 9" aria-hidden="true"><path d="M0 0h2.7v9H0zM5.3 0H8v9H5.3z"/></svg>'));
     let box = null;
     const show = () => {
-      const playing = Boolean(box && !box.paused);
+      const playing = Boolean(message.video ? box : box && !box.paused);
       disc.classList.toggle('playing', playing);
-      disc.setAttribute('aria-label', `${playing ? 'Pause' : 'Listen to'} ${message.title}`);
+      disc.setAttribute('aria-label', `${message.video ? (playing ? 'Close' : 'Watch') : playing ? 'Pause' : 'Listen to'} ${message.title}`);
     };
     disc.addEventListener('click', () => {
+      if (message.video) {
+        if (box) { closeFilm(); return; }
+        box = film(message, () => { box = null; show(); });
+        sound.replaceChildren(box);
+        show();
+        return;
+      }
       if (box && !box.paused) { box.pause(); return; }
       if (!box) {
         box = player(message, () => { box = null; show(); });
@@ -117,11 +187,12 @@
     return el('div', { className: 'now' }, disc,
       el('div', {}, el('p', { className: 'label' }, recent ? 'Latest message' : 'From our messages'),
         el(heading, { className: 'said' }, tidy(message.title)),
-        el('p', { className: 'by' }, message.speaker, message.speaker ? ', ' : '', day(message.date))), link ?? '', sound);
+        el('p', { className: 'by' }, message.speaker, message.speaker ? ', ' : '', day(message.date)),
+        ...(message.video && message.audio ? [choice('Listen', message)] : [])), link ?? '', sound);
   }
 
-  function all(root, messages) {
-    const now = newest(messages[0], 'h2');
+  function all(root, messages, time) {
+    const now = newest(messages[0], 'h2', time);
     const face = faces[messages[0].speaker];
     if (face) {
       now.classList.add('withface');
@@ -151,19 +222,23 @@
       list.replaceChildren(...[...months.values()].map((group) => el('section', { className: 'month' },
         el('h2', {}, when(group[0].date, { month: 'long', year: 'numeric' })),
         el('ul', { role: 'list' }, ...group.map((m) => {
-          const button = el('button', { type: 'button', className: 'listen' }, icon(), 'Listen');
-          button.setAttribute('aria-label', `Listen to ${m.title}`);
-          button.addEventListener('click', () => start(button, m));
-          return el('li', {}, el('h3', {}, tidy(m.title)), el('p', {}, m.speaker, m.speaker ? ', ' : '', day(m.date)), button);
+          const watch = m.video && choice('Watch', m, () => {
+            const frame = film(m, () => hide(watch, false));
+            watch.parentElement.append(frame);
+            hide(watch, true);
+            frame.focus();
+          });
+          return el('li', {}, el('h3', {}, tidy(m.title)), el('p', {}, m.speaker, m.speaker ? ', ' : '', day(m.date)),
+            ...(watch ? [watch] : []), ...(m.audio ? [choice('Listen', m)] : []));
         })))));
       // The list changes at once. The count waits for a pause in typing, so a screen reader says it once.
       clearTimeout(counting);
       const tally = !narrowed ? '' : found.length ? `${found.length} ${found.length === 1 ? 'message' : 'messages'} found` : 'No messages found. Try another word or speaker.';
       if (narrowed) counting = setTimeout(() => { count.textContent = tally; }, 400); else count.textContent = '';
       const left = found.length - Math.min(found.length, shown);
-      more.hidden = !left;
+      hide(more, !left);
       more.textContent = `Show ${Math.min(left, STEP)} more`;
-      if (focusFrom !== undefined) list.querySelectorAll('.listen')[focusFrom]?.focus();
+      if (focusFrom !== undefined) list.querySelectorAll('li')[focusFrom]?.querySelector('.listen')?.focus();
     }
     more.addEventListener('click', () => { const from = shown; shown += STEP; draw(from); });
     for (const box of [search, who]) box.addEventListener('input', () => { shown = FIRST; draw(); });
@@ -175,15 +250,25 @@
 
   const places = document.querySelectorAll('[data-messages]');
   if (places.length) {
-    load().then((messages) => {
+    // Someone who is listening, watching, searching or far down the list is left alone.
+    const busy = () => [...places].some((place) => place.querySelector('iframe, select:focus, :focus-visible')
+      || [...place.querySelectorAll('audio')].some((box) => !box.paused || (box.currentTime && !box.ended))
+      || place.querySelectorAll('.month li').length > FIRST || [...place.querySelectorAll('input, select')].some((box) => box.value));
+    let drawn = false;
+    follow(load, (list, time) => {
+      if (drawn && busy()) return false;
+      const messages = list.filter((m) => m.video || m.audio);
+      if (!messages.length) throw new Error('no messages');
       for (const place of places) {
-        if (place.dataset.messages === 'all') all(place, messages);
+        if (place.dataset.messages === 'all') all(place, messages, time);
         else {
-          const now = newest(messages[0], 'h3', el('p', { className: 'everything' }, el('a', { href: 'messages.html' }, 'More messages')));
+          const now = newest(messages[0], 'h3', time, el('p', { className: 'everything' }, el('a', { href: 'messages.html' }, 'More messages')));
           now.classList.add('home');
           place.replaceChildren(now);
         }
       }
-    }).catch((error) => console.warn('Message list not shown:', error.message)); // the link already in the page stays
+      drawn = true;
+      return true;
+    }, (error) => console.warn('Message list not shown:', error.message)); // the link already in the page stays
   }
 })();
