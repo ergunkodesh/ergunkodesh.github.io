@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- The picture shown when a link to the home page is shared. images.mjs renders it. -->
+<html lang="en">
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Montserrat; font-weight: 700; src: url("/assets/fonts/montserrat-bold.woff2"); }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1200px; height: 630px; display: grid; grid: 150px 1fr 88px / 1fr 1fr; gap: 6px; background: #fff; color: #2C3E50; font: 700 30px/1.2 Montserrat; }
+  h1, footer { grid-column: 1 / -1; display: flex; align-items: center; padding: 0 72px; }
+  h1 { font-size: 54px; letter-spacing: -0.01em; }
+  section { padding: 36px 48px 0 72px; background: #2C3E50; color: #fff; }
+  section div { display: flex; align-items: center; gap: 20px; }
+  img { width: 88px; height: 88px; }
+  .when { margin-top: 24px; font-size: 92px; letter-spacing: -0.02em; line-height: 1.04; }
+  .when span { display: block; color: #9BB5CF; }
+  footer { background: #F9EFE3; font-size: 28px; }
+</style>
+<h1>Two congregations, one building</h1>
+<section>
+  <div><img src="/assets/logos/logo-beth-messiah-badge-white.svg" alt=""> Beth Messiah</div>
+  <p class="when">Saturday <span>10 AM</span></p>
+</section>
+<section>
+  <div><img src="/assets/logos/logo-anchor-falls-badge-white.svg" alt=""> Anchor Falls Church</div>
+  <p class="when">Sunday <span>10 AM</span></p>
+</section>
+<footer>N84W16971 Menomonee Ave, Menomonee Falls, WI 53051</footer>
+</html>
