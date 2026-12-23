@@ -74,4 +74,20 @@ export default {
     assert.match(await send(portal), /Failed: Submission failed[\s\S]*Files exceed the limit/);
     assert.equal(portal.uploads.length, 1);
   },
+
+  'speaker: the date filled in is the coming Sunday, evenings included': async ({ open, base, assert }) => {
+    for (const [time, sunday] of [
+      ['2026-12-26T17:30:00-06:00', '2026-12-27'],
+      ['2026-12-26T18:30:00-06:00', '2026-12-27'],
+      ['2026-12-23T19:00:00-06:00', '2026-12-27'],
+      ['2026-12-27T09:00:00-06:00', '2026-12-27'],
+      ['2026-12-27T19:00:00-06:00', '2027-01-03'],
+      ['2026-07-03T18:30:00-05:00', '2026-07-05'],
+      ['2026-07-03T20:00:00-05:00', '2026-07-05'],
+    ]) {
+      const { page } = await openPortal(open, base, { time: new Date(time) });
+      assert.equal(await page.inputValue('#serviceDate'), sunday, time);
+      await page.context().close();
+    }
+  },
 };

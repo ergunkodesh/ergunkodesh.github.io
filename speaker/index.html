@@ -311,7 +311,9 @@
                 if (dayOfWeek === 0 && hour >= 10) daysToAdd = 7;
                 const serviceDate = new Date(now);
                 serviceDate.setDate(now.getDate() + daysToAdd);
-                return serviceDate.toISOString().split('T')[0];
+                // Local parts, not toISOString(): that is UTC, already tomorrow by evening here.
+                const pad = (part) => String(part).padStart(2, '0');
+                return serviceDate.getFullYear() + '-' + pad(serviceDate.getMonth() + 1) + '-' + pad(serviceDate.getDate());
             };
             serviceDateInput.value = getNextServiceDate();
 
