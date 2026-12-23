@@ -21,4 +21,16 @@ export default {
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
     assert.ok(png.length < 300_000);
   },
+
+  'home: both service times and tappable phone numbers are on the page': async ({ open, base, assert }) => {
+    const page = await open();
+    await page.goto(base + '/');
+    const text = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+    assert.match(text, /Shabbat service: Saturdays at 10 AM/);
+    assert.match(text, /Worship service: Sundays at 10 AM/);
+    for (const [href, shown] of [['tel:+14143953043', '(414) 395-3043'], ['tel:+14144649220', '(414) 464-9220']]) {
+      assert.equal(await page.locator(`a[href="${href}"]`).innerText(), shown);
+    }
+    assert.equal(await page.locator('a[href^="http:"]').count(), 0);
+  },
 };
