@@ -24,52 +24,31 @@
       );
     })();
   </script>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 2.5rem 1.25rem;
-      background: #fff;
-      color: #2B2A29;
-      font: 400 1.0625rem/1.5 Mulish, "Segoe UI", system-ui, sans-serif;
-    }
-    main { max-width: 38rem; margin: 0 auto; }
-    h1, h2 {
-      margin: 0;
-      color: #2C3E50;
-      font-family: Montserrat, "Trebuchet MS", system-ui, sans-serif;
-      line-height: 1.15;
-      text-wrap: balance;
-    }
-    h1 { font-size: 2rem; }
-    h2 { font-size: 1.25rem; }
-    p { margin: 0.75rem 0 0; }
-    a { color: #2C3E50; font-weight: 700; text-underline-offset: 3px; }
-    a:hover { color: #9E570F; }
-    a:focus-visible { outline: 2px solid #2C3E50; outline-offset: 3px; }
-    ul { margin: 2rem 0; padding: 0; list-style: none; }
-    li { padding: 1.25rem 0; border-top: 1px solid #CDD3D9; }
-    li p { margin-top: 0.25rem; }
-    li a, .home { display: inline-flex; align-items: center; min-height: 44px; }
-  </style>
+  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
 <body>
-  <main>
-    <h1>We can't find that page</h1>
-    <p>The address may have a typo, or the page may have moved. Here is where to find each congregation.</p>
-    <ul>
-      <li>
+  <header class="top column">
+    <p><a class="name reach" href="/">Ergun Kodesh home</a></p>
+    <div class="welcome">
+      <h1>We can’t find that&nbsp;page</h1>
+      <p>The address may have a typo, or the page may have moved. Here is where to find each congregation.</p>
+    </div>
+  </header>
+  <main class="lost column">
+    <div class="compare">
+      <article>
         <h2>Beth Messiah</h2>
         <p>Shabbat service, Saturdays at 10&nbsp;AM</p>
-        <a href="https://bethmessiah.us/">bethmessiah.us</a>
-      </li>
-      <li>
+        <p><a class="reach" href="https://bethmessiah.us/">bethmessiah.us</a></p>
+      </article>
+      <article>
         <h2>Anchor Falls Church</h2>
         <p>Worship service, Sundays at 10&nbsp;AM</p>
-        <a href="https://www.anchorfalls.org/">anchorfalls.org</a>
-      </li>
-    </ul>
-    <a class="home" href="/">Ergun Kodesh home page</a>
+        <p><a class="reach" href="https://www.anchorfalls.org/">anchorfalls.org</a></p>
+      </article>
+    </div>
   </main>
 </body>
 </html>

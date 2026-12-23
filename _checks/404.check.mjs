@@ -8,8 +8,8 @@ export default {
       assert.equal(response.status(), 404);
       assert.equal(page.url(), base + path);
       assert.equal(requests.filter((r) => r === path).length, 1);
-      assert.ok(await page.getByRole('heading', { name: "We can't find that page" }).isVisible());
-      assert.equal(await page.getByRole('link', { name: /home page/ }).getAttribute('href'), '/');
+      assert.ok(await page.getByRole('heading', { name: /We can.t find that.page/ }).isVisible());
+      assert.equal(await page.getByRole('link', { name: 'Ergun Kodesh home' }).getAttribute('href'), '/');
       await page.context().close();
     }
   },

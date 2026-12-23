@@ -1,0 +1,282 @@
+/* Ergun Kodesh. Values come from the Ergun Kodesh Design System (Foundation tier);
+   see DESIGN.md for what each one is for and why. */
+
+@font-face {
+  font-family: Montserrat;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/assets/fonts/montserrat-bold.woff2") format("woff2");
+}
+@font-face {
+  font-family: Mulish;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/assets/fonts/mulish-regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: Mulish;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/assets/fonts/mulish-bold.woff2") format("woff2");
+}
+
+/* Arial set to the size of the real fonts, so nothing moves when they arrive. */
+@font-face {
+  font-family: "Montserrat fallback";
+  font-weight: 700;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  size-adjust: 110%;
+  ascent-override: 88%;
+  descent-override: 22.8%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Mulish fallback";
+  src: local("Arial"), local("ArialMT");
+  size-adjust: 104.5%;
+  ascent-override: 96.2%;
+  descent-override: 23.9%;
+  line-gap-override: 0%;
+}
+
+:root {
+  --navy: #2C3E50;
+  --navy-800: #24303F;
+  --navy-50: #EEF2F6;
+  --mist: #9BB5CF;
+  --mist-100: #E4ECF4;
+  --orange-700: #9E570F;
+  --orange-50: #F9EFE3;
+  --sky: #6AB5FF;
+  --ink: #2B2A29;
+  --rule: #CED2D6;
+
+  --display: Montserrat, "Montserrat fallback", "Trebuchet MS", sans-serif;
+  --body: Mulish, "Mulish fallback", "Segoe UI", sans-serif;
+
+  --column: 71.25rem;
+  --margin: max(1.25rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  /* From the edge of the window to the edge of the centered column. */
+  --edge: max(var(--margin), (100% - var(--column)) / 2);
+  /* The same for a door, whose 100% is half the window. On a wide screen the doors
+     run to the window's edges while their words stay in line with the page. */
+  --door-edge: max(var(--margin), 100% + 2px - var(--column) / 2);
+  --gap: clamp(2.5rem, 1.5rem + 4vw, 5rem);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font: 400 1.0625rem/1.5 var(--body);
+  overflow-wrap: break-word;
+}
+
+h1, h2, h3, p, dl, dd { margin: 0; }
+h1, h2, h3 {
+  color: var(--navy);
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+p, dd { text-wrap: pretty; }
+
+a { color: var(--navy); font-weight: 700; text-underline-offset: 0.2em; }
+a:hover { color: var(--orange-700); }
+:focus-visible { outline: 2px solid var(--navy); outline-offset: 3px; }
+
+.column { padding-inline: var(--edge); }
+
+/* Links that stand on their own are at least 44px tall. */
+.reach { display: inline-flex; align-items: center; min-height: 2.75rem; }
+
+.skip {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 1;
+  padding: 0.75rem 1.25rem;
+  background: #fff;
+  transform: translateY(-110%);
+}
+.skip:focus { transform: none; outline-offset: -4px; }
+
+.hush {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A cancelled or special service, above everything else */
+.notice {
+  padding-block: 0.875rem;
+  border-bottom: 1px solid var(--orange-700);
+  background: var(--orange-50);
+}
+.notice strong { color: var(--orange-700); }
+[hidden] { display: none !important; }
+
+/* Name and welcome */
+.top { padding-block: 0.875rem 1.25rem; }
+.name { color: var(--navy); font: 700 1.125rem/1.3 var(--display); }
+/* 10.5vw keeps "congregations," whole when someone enlarges their text. */
+.top h1 { margin-block: 1rem 0.5rem; font-size: min(clamp(1.875rem, 1.2rem + 2.75vw, 3.5rem), 10.5vw); }
+
+/* The two doors: one building, two days, equal size at every width. They sit side
+   by side even on a phone, and stack only when text is enlarged. */
+.doors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 4px;
+}
+.door {
+  container-type: inline-size;
+  padding: 1rem 0.875rem 1.125rem var(--door-edge);
+  background: var(--navy);
+  color: #fff;
+}
+.door + .door { padding-inline: 0.875rem var(--door-edge); }
+.door :focus-visible { outline-color: var(--sky); }
+.door-in { display: flex; flex-direction: column; align-items: flex-start; height: 100%; }
+.door img { display: block; width: 3.5rem; height: 3.5rem; }
+.door h2 { margin-block: 0.625rem 0.5rem; color: #fff; font-size: 1.0625rem; line-height: 1.25; }
+/* In a narrow door both names take two lines, so the days stay level. */
+@container (max-width: 12.5rem) {
+  .door h2 { max-width: 6.9em; min-height: 2.5em; }
+}
+.when {
+  font: 700 clamp(1.5rem, 19cqi, 6rem)/1.04 var(--display);
+  letter-spacing: -0.02em;
+}
+.when span { display: block; }
+.when .hour { color: var(--mist); }
+.next { margin-block: 0.625rem 1rem; font-size: 0.9375rem; line-height: 1.4; }
+.next span { display: block; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  margin-top: auto;
+  padding: 0.625rem 1rem;
+  border: 1px solid transparent; /* drawn by high-contrast modes */
+  border-radius: 3px;
+  background: #fff;
+  color: var(--navy);
+  font-size: 0.875rem;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+@container (max-width: 8.5rem) {
+  .button { padding-inline: 0.25rem; }
+}
+.button:hover { background: var(--mist-100); color: var(--navy); }
+
+/* Both doors open onto the same step */
+.step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 2rem;
+  margin-top: 4px;
+  padding-block: 0.75rem 0.375rem;
+  background: var(--orange-50);
+}
+.step address { color: var(--navy); font: 700 1.0625rem/1.35 var(--display); }
+.step address span { display: inline-block; }
+.cta {
+  color: var(--orange-700);
+  font-size: 0.9375rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cta:hover { color: var(--navy); }
+
+/* What a visit is like */
+.visit { padding-block: var(--gap); }
+.visit > h2, .about h2 { font-size: clamp(1.625rem, 1.3rem + 1.4vw, 2.25rem); }
+.compare { display: grid; gap: 2.5rem; margin-top: 1.75rem; }
+.compare article { padding-top: 1.25rem; border-top: 4px solid var(--navy); }
+.compare :is(h2, h3) { font-size: 1.375rem; }
+.compare :is(h2, h3) + p { margin-top: 0.5rem; }
+.compare dt { margin-top: 1.125rem; color: var(--navy); font-weight: 700; }
+.compare .links { display: flex; flex-wrap: wrap; gap: 0 1.75rem; margin-top: 0.75rem; }
+
+.shared { margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
+.shared h3 { font-size: 1.0625rem; }
+.shared p { margin-top: 0.25rem; }
+
+/* 404.html */
+.lost { padding-block: 0 var(--gap); }
+.lost .compare { margin-top: 0; }
+
+/* About */
+.about { padding-block: var(--gap); background: var(--navy-50); }
+.about p { max-width: 38rem; }
+.about p + p { margin-top: 0.65em; }
+.about h2 { margin-bottom: 0.75rem; }
+
+.foot { padding-block: 2rem; background: var(--ink); color: #fff; }
+.foot .name { color: #fff; }
+
+@media (min-width: 48rem) {
+  .top { padding-block: 1.75rem 2.75rem; }
+  .top h1 { margin-block: 3rem 0; }
+  .welcome { display: grid; grid-template-columns: 1.6fr 1fr; gap: 0 2rem; align-items: end; }
+  .welcome p { max-width: 30rem; }
+
+  .door { padding: 2.25rem 2.5rem 2.5rem var(--door-edge); }
+  .door + .door { padding-inline: 2.5rem var(--door-edge); }
+  .door-top { display: flex; align-items: center; gap: 1rem; }
+  .door img { width: 5rem; height: 5rem; }
+  .door h2 { margin: 0; font-size: 1.375rem; }
+  .when { margin-top: 1.75rem; }
+  .next { margin-block: 1rem 1.75rem; font-size: 1.0625rem; }
+  .button { padding-inline: 1.875rem; font-size: 0.9375rem; }
+  .step { padding-block: 1.125rem; }
+  .step address { font-size: 1.25rem; }
+
+  /* Rows line up across the two columns, so the answers can be compared. */
+  .compare { grid-template-columns: 1fr 1fr; gap: 0 4rem; margin-top: 2.25rem; }
+  .compare article { display: grid; grid-row: span 6; grid-template-rows: subgrid; align-content: start; padding-top: 1.5rem; }
+  .compare dl { display: contents; }
+  .lost article { grid-row: auto; grid-template-rows: none; }
+
+  .about .split { display: grid; grid-template-columns: 1fr 1.6fr; gap: 0 4rem; }
+}
+
+/* A phone held sideways: bring the days up. */
+@media (min-width: 48rem) and (max-height: 30rem) {
+  .top { padding-block: 0.75rem 1rem; }
+  .top h1 { margin-top: 0.5rem; font-size: 1.875rem; }
+  .door { padding-block: 1rem; }
+  .door img { width: 3.5rem; height: 3.5rem; }
+  .when { margin-top: 0.75rem; font-size: 3rem; }
+  .next { margin-block: 0.5rem 0.75rem; }
+}
+
+/* High-contrast modes drop the navy, so keep it behind the white logos. */
+@media (forced-colors: active) {
+  .door { border: 1px solid; }
+  .door img { background: #2C3E50; forced-color-adjust: none; }
+}
+
+@media (min-width: 64rem) {
+  .welcome p { font-size: 1.1875rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  a { transition: color 200ms ease-out, background-color 200ms ease-out; }
+}
