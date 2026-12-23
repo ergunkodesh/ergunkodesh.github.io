@@ -108,6 +108,74 @@ export default {
     assert.ok(await page.locator('.notice').isHidden());
   },
 
+  'home: nothing moves and no old notice shows while pictures load': async ({ open, base, assert }) => {
+    for (const width of [320, 390, 1440]) {
+      const page = await open({ viewport: { width, height: 844 } });
+      await page.route('**/*.svg', async (route) => {
+        await new Promise((done) => setTimeout(done, 1000));
+        await route.continue();
+      });
+      await page.route(base + '/', async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace(/data-until="[^"]*" hidden/, 'data-until="2026-01-01"');
+        return route.fulfill({ response, body });
+      });
+      // Looks at every frame, from the first one to have a button in it.
+      await page.addInitScript(() => {
+        window.frames_ = [];
+        const look = () => {
+          const buttons = [...document.querySelectorAll('.button')];
+          if (buttons.length === 2) {
+            window.frames_.push({
+              loaded: document.readyState === 'complete',
+              tops: buttons.map((button) => button.getBoundingClientRect().top),
+              notice: document.querySelector('.notice').getBoundingClientRect().height,
+              dates: [...document.querySelectorAll('[data-weekday]')].every((line) => line.textContent),
+            });
+          }
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await page.goto(base + '/');
+      await page.waitForTimeout(200);
+      const frames = await page.evaluate(() => window.frames_);
+      assert.ok(frames.filter((frame) => !frame.loaded).length > 10, 'frames were seen before the page finished loading');
+      assert.ok(frames.every((frame) => frame.dates), `${width}px: a date was missing`);
+      assert.ok(frames.every((frame) => frame.notice === 0), `${width}px: the old notice showed`);
+      for (const i of [0, 1]) {
+        const tops = frames.map((frame) => frame.tops[i]);
+        const moved = Math.max(...tops) - Math.min(...tops);
+        assert.ok(moved < 1, `${width}px: a button moved ${moved}px`);
+      }
+      await page.context().close();
+    }
+  },
+
+  'home: the date has its room before the script runs': async ({ open, base, assert }) => {
+    // On a 320px phone a date can take two lines. Only the check above covers that.
+    for (const width of WIDTHS.filter((width) => width >= 360)) {
+      const tops = [];
+      for (const javaScriptEnabled of [true, false]) {
+        const page = await open({ javaScriptEnabled, viewport: { width, height: 844 } });
+        await page.clock.setFixedTime(new Date('2026-12-23T12:00:00-06:00'));
+        await page.goto(base + '/');
+        tops.push((await page.locator('.button').first().boundingBox()).y);
+        await page.context().close();
+      }
+      assert.ok(Math.abs(tops[0] - tops[1]) < 1, `${width}px: ${tops.join(' and ')}`);
+    }
+  },
+
+  'home: a tab left open is brought up to date on return': async ({ open, base, assert }) => {
+    const page = await open();
+    await page.clock.install({ time: new Date('2026-12-23T12:00:00-06:00') });
+    await page.goto(base + '/');
+    await page.clock.setSystemTime(new Date('2026-12-27T13:00:00-06:00'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    assert.deepEqual(await page.locator('[data-weekday]').allInnerTexts(), ['Next: January 2', 'Next: January 3']);
+  },
+
   'home: everything a visitor needs is there without scripts': async ({ open, base, assert }) => {
     const page = await open({ javaScriptEnabled: false });
     await page.goto(base + '/');

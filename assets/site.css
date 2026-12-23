@@ -159,6 +159,8 @@ a:hover { color: var(--orange-700); }
 .when .hour { color: var(--mist); }
 .next { margin-block: 0.625rem 1rem; font-size: 0.9375rem; line-height: 1.4; }
 .next span { display: block; }
+/* One line, held open in case the page is drawn before the script writes the date. */
+.next [data-weekday] { min-height: 1.4em; }
 
 .button {
   display: inline-flex;

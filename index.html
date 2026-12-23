@@ -120,9 +120,8 @@
 
   <script>
     // Fills in the next service date by the clock in Menomonee Falls, wherever the
-    // visitor is. Without this the page still gives the day and time. It runs on
-    // pageshow so that a tab left open, then returned to, is brought up to date.
-    addEventListener('pageshow', function () {
+    // visitor is. Without this the page still gives the day and time.
+    function bringUpToDate() {
       var now = {};
       new Intl.DateTimeFormat('en-US', {
         timeZone: 'America/Chicago', hourCycle: 'h23',
@@ -142,7 +141,12 @@
       document.querySelectorAll('[data-until]').forEach(function (notice) {
         if (iso(0) > notice.dataset.until) notice.hidden = true;
       });
-    });
+    }
+    // Now, without waiting for pictures and fonts, so nothing moves under a finger.
+    bringUpToDate();
+    // Again when someone comes back to the page or to a tab left open.
+    addEventListener('pageshow', bringUpToDate);
+    document.addEventListener('visibilitychange', bringUpToDate);
   </script>
 </body>
 </html>

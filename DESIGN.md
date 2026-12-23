@@ -42,7 +42,7 @@ Focus rings are navy on light surfaces and sky on navy. Brand orange `#C7711A` i
 
 ## Type
 
-Montserrat Bold for headings, the days and the address. Mulish 400 and 700 for the rest. Three WOFF2 files, Latin only, 21 KB together, served from this site (SIL Open Font License, texts beside them). Arial is adjusted to their size, so nothing moves when they arrive.
+Montserrat Bold for headings, the days and the address. Mulish 400 and 700 for the rest. Three WOFF2 files, Latin only, 21 KB together, served from this site (SIL Open Font License, texts beside them). Arial is adjusted to their size, so nothing moves when they arrive. The next date is written before pictures load, for the same reason.
 
 The day is sized from the width of its door (`19cqi`), so "Saturday" nearly fills it at every width.
 
