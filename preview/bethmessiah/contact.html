@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="text-scale" content="scale">
   <meta name="robots" content="noindex, nofollow">
   <title>Contact | Beth Messiah</title>
   <meta name="description" content="Call, email or visit Beth Messiah in Menomonee Falls, Wisconsin.">
@@ -12,21 +13,24 @@
 </head>
 <body>
   <a class="skip" href="#main">Skip to the page</a>
-  <aside class="notice" aria-label="About this page">This is a design preview. Beth Messiah’s website is <a href="https://bethmessiah.us">bethmessiah.us</a>.</aside>
+  <aside class="notice" aria-label="About this page">This is a design preview. Beth&nbsp;Messiah’s website is <a href="https://bethmessiah.us">bethmessiah.us</a>.</aside>
   <header class="top">
     <a class="logo" href="index.html"><img src="img/logo-beth-messiah-horizontal-navy.svg" width="375" height="145" alt="Beth Messiah, home"></a>
     <a class="give" href="give.html">Give</a>
-    <button class="menubutton" type="button" popovertarget="menu">Menu</button>
-    <nav class="menu" id="menu" popover aria-label="Main">
-      <button class="menubutton close" type="button" popovertarget="menu" popovertargetaction="hide">Close</button>
-      <ul>
-        <li><a href="im-new.html">I’m New</a></li>
-        <li><a href="messages.html">Messages</a></li>
-        <li><a href="ministries.html">Ministries</a></li>
-        <li><a href="events.html">Events</a></li>
-        <li><a href="about.html">About</a></li>
-        <li><a href="contact.html" aria-current="page">Contact</a></li>
-      </ul>
+    <nav aria-label="Main">
+      <button class="menubutton" type="button" popovertarget="menu" aria-controls="menu">Menu</button>
+      <div class="menu" id="menu" popover>
+        <button class="menubutton close" type="button" popovertarget="menu" popovertargetaction="hide">Close</button>
+        <ul>
+          <li><a href="im-new.html">I’m New</a></li>
+          <li><a href="messages.html">Messages</a></li>
+          <li><a href="ministries.html">Ministries</a></li>
+          <li><a href="events.html">Events</a></li>
+          <li><a href="about.html">About</a></li>
+          <li><a href="contact.html" aria-current="page">Contact</a></li>
+          <li class="give"><a href="give.html">Give</a></li>
+        </ul>
+      </div>
     </nav>
   </header>
 
@@ -39,25 +43,60 @@
         <p class="large"><a href="mailto:info@bethmessiah.us">info@<wbr>bethmessiah.us</a></p>
         <h2>Come on Shabbat</h2>
         <p class="large">Saturdays at 10&nbsp;AM</p>
-        <p>N84W16971 Menomonee Ave<br>Menomonee Falls, WI&nbsp;53051<br><a href="https://maps.app.goo.gl/VHn6h7sJ9tdkq96u7">Get directions</a></p>
-        <p>There’s accessible parking with a ramp. Call us to ask which side of the building it’s&nbsp;on.</p>
+        <p>N84W16971 Menomonee&nbsp;Ave<br>Menomonee&nbsp;Falls, WI&nbsp;53051<br><a href="https://maps.app.goo.gl/VHn6h7sJ9tdkq96u7">Get directions</a></p>
+        <p>Accessible parking and the ramp are on the west side of the building. That’s the right side as you face it from the&nbsp;street. The main entrance is on the east side, to the&nbsp;left.</p>
       </div>
       <section aria-labelledby="write">
         <h2 id="write">Send a message</h2>
-        <p>This form is part of the design preview. It doesn’t send anything.</p>
-        <form class="form" method="dialog" id="form">
-          <label>Name <input name="name" autocomplete="name" required></label>
-          <label>Email <input name="email" type="email" autocomplete="email" required></label>
-          <label>Message <textarea name="message" required></textarea></label>
-          <button class="button" type="submit">Send</button>
+        <p>This form is part of the design preview. It doesn’t send&nbsp;anything.</p>
+        <form class="form" method="dialog" id="form" aria-labelledby="write">
+          <p>Please fill in all three.</p>
+          <div>
+            <label for="name">Name</label>
+            <input id="name" name="name" autocomplete="name" enterkeyhint="next" required data-error="name-error">
+            <p class="error" id="name-error">Please enter your name.</p>
+          </div>
+          <div>
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="next" required data-error="email-error">
+            <p class="error" id="email-error">Please enter an email address like you@example.com.</p>
+          </div>
+          <div>
+            <label for="message">Message</label>
+            <textarea id="message" name="message" required data-error="message-error"></textarea>
+            <p class="error" id="message-error">Please write a message.</p>
+          </div>
+          <button class="button" type="submit">Send message</button>
           <p role="status"></p>
+          <p class="hush" id="aloud" aria-live="polite"></p>
         </form>
       </section>
     </div>
     <script>
-      document.getElementById('form').addEventListener('submit', (event) => {
+      // An error shows once someone has left a field or tried to send, never while they first type.
+      // The browser moves to the first problem and says what it is. This tells screen readers the same.
+      const form = document.getElementById('form');
+      const mark = (field) => {
+        const wrong = field.matches(':user-invalid');
+        field.setAttribute('aria-invalid', wrong);
+        if (wrong) field.setAttribute('aria-describedby', field.dataset.error); else field.removeAttribute('aria-describedby');
+      };
+      // Someone who has already moved on hears it too, a moment later so it doesn't talk over the next field.
+      const aloud = document.getElementById('aloud');
+      let saying;
+      const say = (field) => {
+        clearTimeout(saying);
+        aloud.textContent = '';
+        if (field.matches(':user-invalid')) saying = setTimeout(() => { aloud.textContent = document.getElementById(field.dataset.error).textContent; }, 600);
+      };
+      for (const field of form.querySelectorAll('[data-error]')) {
+        mark(field);
+        for (const type of ['blur', 'input', 'change', 'invalid']) field.addEventListener(type, () => mark(field));
+        field.addEventListener('blur', () => say(field));
+      }
+      form.addEventListener('submit', (event) => {
         event.preventDefault();
-        event.target.querySelector('[role=status]').textContent = 'Nothing was sent, because this is a preview. On the finished site, your message would go to the Beth Messiah office.';
+        form.querySelector('[role=status]').textContent = 'Nothing was sent, because this is a preview. On the finished site, your message would go to the Beth\u00a0Messiah office.';
       });
     </script>
   </main>
@@ -66,7 +105,7 @@
   <footer class="foot">
     <div class="come">
       <p class="place">Shabbat service<br>Saturdays at 10&nbsp;AM</p>
-      <p class="address">N84W16971 Menomonee Ave<br>Menomonee Falls, WI&nbsp;53051</p>
+      <p class="address">N84W16971 Menomonee Ave<br>Menomonee Falls, WI 53051</p>
       <p><a class="button" href="https://maps.app.goo.gl/VHn6h7sJ9tdkq96u7">Get directions</a></p>
     </div>
     <div class="end">
@@ -82,16 +121,16 @@
           <li><a href="give.html">Give</a></li>
         </ul>
       </nav>
-      <ul>
+      <ul role="list">
         <li><a href="tel:+14143953043">(414) 395-3043</a></li>
         <li><a href="mailto:info@bethmessiah.us">info@bethmessiah.us</a></li>
         <li><a href="https://www.facebook.com/profile.php?id=100088844064051">Facebook</a></li>
         <li><a href="https://www.instagram.com/beth.messiah/">Instagram</a></li>
         <li><a href="https://www.youtube.com/channel/UC6Uiq2go-w4VMPV6MrqxVkA/videos">YouTube</a></li>
       </ul>
-      <p>We share the building with our sister congregation, <a href="../anchorfallschurch/">Anchor Falls Church</a>, which meets on Sundays.</p>
+      <p><a href="../anchorfallschurch/">Anchor&nbsp;Falls Church</a> shares the building and meets on&nbsp;Sundays.</p>
     </div>
-    <p class="fine">© 2026 Beth Messiah. This is a design preview. The congregation’s website is <a href="https://bethmessiah.us">bethmessiah.us</a>.</p>
+    <p class="fine">© 2026 Beth&nbsp;Messiah. This is a design preview. The congregation’s website is <a href="https://bethmessiah.us">bethmessiah.us</a>.</p>
   </footer>
 </body>
 </html>

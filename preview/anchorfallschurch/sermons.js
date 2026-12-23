@@ -46,7 +46,10 @@
   const icon = () => document.createRange().createContextualFragment(play);
   const curly = (s) => s.replace(/(^|[\s([“])"/g, '$1“').replace(/"/g, '”')
     .replace(/(^|[\s([“])'/g, '$1‘').replace(/'/g, '’')
-    .replace(/(\S) (\S{1,4})$/, '$1\u00a0$2').replace(/(\d) (?=\S)/g, '$1\u00a0');
+    .replace(/(\d) (?=\S)/g, '$1\u00a0');
+  // The last two words stay together: always in running text, and in a title when the last is short.
+  const text = (s) => curly(s).replace(/ (\S{1,12})$/, '\u00a0$1');
+  const headline = (s) => curly(s).replace(/ (\S{1,4})$/, '\u00a0$1');
   const when = (date, options) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options }).format(new Date(`${date}T00:00Z`));
   const long = (date) => when(date, { month: 'long', day: 'numeric', year: 'numeric' }).replace(' ', '\u00a0');
   const https = (url) => (/^https:\/\//.test(url ?? '') ? url : undefined);
@@ -87,7 +90,7 @@
   function picture(message, church, sizes, loading) {
     const names = church.stills ? ['mq2', 'hq2', 'sd2', 'maxres2'] : ['mqdefault', 'hqdefault', 'sddefault', 'maxresdefault'];
     const at = (name) => `https://i.ytimg.com/vi/${message.video}/${name}.jpg`;
-    const img = el('img', { alt: '', loading, sizes, srcset: names.map((n, i) => `${at(n)} ${[320, 480, 640, 1280][i]}w`).join(', '), src: at(names[2]) });
+    const img = el('img', { alt: '', loading, fetchPriority: loading === 'eager' ? 'high' : 'auto', sizes, srcset: names.map((n, i) => `${at(n)} ${[320, 480, 640, 1280][i]}w`).join(', '), src: at(names[2]) });
     let plain = false;
     img.addEventListener('error', () => {
       if (plain) { img.remove(); return; }
@@ -125,9 +128,9 @@
     stage.setAttribute('aria-labelledby', 'now');
 
     function show(message, from) {
-      const title = el('h2', { id: 'now', tabIndex: -1 }, curly(message.title));
+      const title = el('h2', { id: 'now', tabIndex: -1 }, headline(message.title));
       const label = el('p', { className: 'label' }, from ? 'Now playing' : recent ? 'Latest message' : 'From our messages');
-      words.replaceChildren(label, title, by(message, church.posted + long(message.date), el('br')), message.summary ? el('p', {}, curly(message.summary)) : '');
+      words.replaceChildren(label, title, by(message, church.posted + long(message.date), el('br')), message.summary ? el('p', {}, text(message.summary)) : '');
       if (!video) {
         words.append(player(message));
         const { src, small, alt } = church.photo;
@@ -162,7 +165,7 @@
     }
 
     function tile(message) {
-      const link = el('a', { href: `https://www.youtube.com/watch?v=${message.video}` }, curly(message.title));
+      const link = el('a', { href: `https://www.youtube.com/watch?v=${message.video}` }, headline(message.title));
       link.addEventListener('click', (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();
@@ -179,7 +182,7 @@
     function row(message) {
       const button = el('button', { type: 'button', className: 'button listen' }, icon(), 'Listen');
       button.setAttribute('aria-label', `Listen to ${message.title}`);
-      const item = el('li', {}, el('div', {}, el('h4', {}, curly(message.title)), 
+      const item = el('li', {}, el('div', {}, el('h4', {}, headline(message.title)),
         by(message, when(message.date, { month: 'long', day: 'numeric' }), ', ')), button);
       button.addEventListener('click', () => {
         playing?.();
@@ -196,11 +199,12 @@
 
     const earlier = messages.slice(1);
     const list = el('div');
-    const count = el('p', { className: 'count' });
-    count.setAttribute('role', 'status');
-    const search = el('input', { type: 'search', autocomplete: 'off' });
+    const count = el('p', { className: 'count' }); // what is on the page now
+    const spoken = el('p', { className: 'spoken', role: 'status' }); // the same, read aloud once typing stops
+    let pause;
+    const search = el('input', { id: 'find', name: 'q', type: 'search', autocomplete: 'off', enterKeyHint: 'search' });
     const speakers = [...new Set(earlier.map((m) => m.speaker).filter(Boolean))].sort();
-    const who = el('select', {}, el('option', { value: '' }, 'Everyone'), ...speakers.map((s) => el('option', {}, s)));
+    const who = el('select', { id: 'who', name: 'speaker' }, el('option', { value: '' }, 'Everyone'), ...speakers.map((s) => el('option', {}, s)));
     const more = el('button', { type: 'button', className: 'button more' });
     let shown = FIRST;
 
@@ -221,6 +225,8 @@
       }
       count.textContent = !narrowed ? '' : found.length ? `${found.length} ${found.length === 1 ? 'message' : 'messages'} found` : 'No messages found. Try another word or speaker.';
       count.hidden = !narrowed;
+      clearTimeout(pause);
+      pause = setTimeout(() => { spoken.textContent = count.textContent; }, 700);
       const left = found.length - visible.length;
       more.hidden = !left;
       more.textContent = `Show ${Math.min(left, STEP)} more`;
@@ -229,10 +235,11 @@
     more.addEventListener('click', () => { const from = shown; shown += STEP; draw(from); });
     for (const box of [search, who]) box.addEventListener('input', () => { shown = FIRST; draw(); });
 
-    const find = el('div', { className: 'find' }, el('label', {}, 'Search messages', search), el('label', {}, 'Speaker', who));
-    find.setAttribute('role', 'search');
+    const find = el('search', { className: 'find' }, el('div', {}, el('label', { htmlFor: 'find' }, 'Search messages'), search),
+      el('div', {}, el('label', { htmlFor: 'who' }, 'Speaker'), who));
+    if (find instanceof HTMLUnknownElement) find.setAttribute('role', 'search'); // browsers from before 2023
     const rest = el('section', { className: 'earlier' }, el('div', { className: 'top' }, el('h2', { id: 'earlier' }, 'Earlier messages'), find),
-      count, list, el('div', { className: 'actions' }, more, el('a', { href: church.all[0], className: 'more' }, church.all[1])));
+      count, spoken, list, el('div', { className: 'actions' }, more, el('a', { href: church.all[0], className: 'more' }, church.all[1])));
     rest.setAttribute('aria-labelledby', 'earlier');
     show(newest);
     draw();
@@ -251,6 +258,7 @@
       build(root, church, messages);
     } catch (error) {
       console.warn('Message list not shown:', error.message); // the text already in the page stays
+      place.style.minHeight = 'auto'; // no list is coming, so its space closes up
     }
   }
 

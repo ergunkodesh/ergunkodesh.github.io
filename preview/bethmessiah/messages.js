@@ -25,6 +25,9 @@
   const curly = (s) => s.replace(/(^|[\s([“])"/g, '$1“').replace(/"/g, '”').replace(/(^|[\s([“])'/g, '$1‘').replace(/'/g, '’');
   const when = (date, options) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options }).format(new Date(`${date}T00:00Z`));
   const day = (date) => when(date, { month: 'long', day: 'numeric' }).replace(' ', '\u00a0');
+  // Keeps a title from breaking after a short word ("Women of / Impact") or inside short parentheses.
+  const tidy = (title) => title.replace(/\b(an?|and|as|at|by|for|from|in|is|my|of|on|or|our|the|to|with|your) (?=\S)/gi, '$1\u00a0')
+    .replace(/\([^)]{1,18}\)/g, (part) => part.replace(/ /g, '\u00a0'));
   const https = (url) => /^https:\/\//.test(url ?? '');
 
   async function get(url) {
@@ -78,7 +81,8 @@
 
   for (const link of document.querySelectorAll('a.listen[data-audio]')) {
     link.setAttribute('role', 'button');
-    link.addEventListener('keydown', (event) => { if (event.key === ' ') { event.preventDefault(); link.click(); } });
+    link.addEventListener('keydown', (event) => { if (event.key === ' ') event.preventDefault(); });
+    link.addEventListener('keyup', (event) => { if (event.key === ' ') link.click(); });
     link.addEventListener('click', (event) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey) return;
       event.preventDefault();
@@ -112,7 +116,7 @@
     show();
     return el('div', { className: 'now' }, disc,
       el('div', {}, el('p', { className: 'label' }, recent ? 'Latest message' : 'From our messages'),
-        el(heading, { className: 'said' }, message.title),
+        el(heading, { className: 'said' }, tidy(message.title)),
         el('p', { className: 'by' }, message.speaker, message.speaker ? ', ' : '', day(message.date))), link ?? '', sound);
   }
 
@@ -125,11 +129,13 @@
     }
     const stage = el('section', { className: 'velvet', 'aria-label': 'Newest message' }, now);
 
-    const search = el('input', { type: 'search', autocomplete: 'off' });
-    const who = el('select', {}, el('option', { value: '' }, 'Everyone'),
+    const search = el('input', { type: 'search', id: 'search', name: 'search', autocomplete: 'off', enterkeyhint: 'search', autocorrect: 'off', spellcheck: false });
+    const who = el('select', { id: 'speaker', name: 'speaker' }, el('option', { value: '' }, 'Everyone'),
       ...[...new Set(messages.map((m) => m.speaker).filter(Boolean))].sort().map((s) => el('option', {}, s)));
-    const finder = el('div', { className: 'finder', role: 'search' }, el('label', {}, 'Search messages', search), el('label', {}, 'Speaker', who));
+    const finder = el('search', { className: 'finder' },
+      el('div', {}, el('label', { for: 'search' }, 'Search messages'), search), el('div', {}, el('label', { for: 'speaker' }, 'Speaker'), who));
     const count = el('p', { className: 'count', role: 'status' });
+    let counting;
     const list = el('div');
     const more = el('button', { type: 'button', className: 'button' });
     let shown = FIRST;
@@ -144,14 +150,16 @@
       for (const m of found.slice(0, shown)) months.set(m.date.slice(0, 7), [...(months.get(m.date.slice(0, 7)) ?? []), m]);
       list.replaceChildren(...[...months.values()].map((group) => el('section', { className: 'month' },
         el('h2', {}, when(group[0].date, { month: 'long', year: 'numeric' })),
-        el('ul', {}, ...group.map((m) => {
+        el('ul', { role: 'list' }, ...group.map((m) => {
           const button = el('button', { type: 'button', className: 'listen' }, icon(), 'Listen');
           button.setAttribute('aria-label', `Listen to ${m.title}`);
           button.addEventListener('click', () => start(button, m));
-          return el('li', {}, el('h3', {}, m.title), el('p', {}, m.speaker, m.speaker ? ', ' : '', day(m.date)), button);
+          return el('li', {}, el('h3', {}, tidy(m.title)), el('p', {}, m.speaker, m.speaker ? ', ' : '', day(m.date)), button);
         })))));
-      count.textContent = !narrowed ? '' : found.length ? `${found.length} ${found.length === 1 ? 'message' : 'messages'} found` : 'No messages found. Try another word or speaker.';
-      count.hidden = !narrowed;
+      // The list changes at once. The count waits for a pause in typing, so a screen reader says it once.
+      clearTimeout(counting);
+      const tally = !narrowed ? '' : found.length ? `${found.length} ${found.length === 1 ? 'message' : 'messages'} found` : 'No messages found. Try another word or speaker.';
+      if (narrowed) counting = setTimeout(() => { count.textContent = tally; }, 400); else count.textContent = '';
       const left = found.length - Math.min(found.length, shown);
       more.hidden = !left;
       more.textContent = `Show ${Math.min(left, STEP)} more`;
