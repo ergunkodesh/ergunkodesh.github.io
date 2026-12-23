@@ -72,6 +72,7 @@ Project today: **Speaker Submission** under `serviceexperience@anchorfalls.org`.
 - **Team notify LATE:** `NOTIFY_EMAILS` are emailed only after slide text extraction + text doc, and after the Gemini scripture step + scriptures doc (or failure note). Never on raw upload alone.
 - **Gemini failure path:** retry once; if still failing, notify teams with the text doc + a clear note so Media is not blocked forever. Text-extraction failure also still notifies with a note (files are in Drive).
 - Idempotent when the client sends `submissionId` (retries return success without duplicating folders).
+- The page keeps one `submissionId` for the same details and files until the upload is confirmed, including when Submit is pressed again. Changing a file or field makes a new one.
 - HTML-escapes fields in notification email.
 - `contextDetails` is always defined in catch/report paths.
 
