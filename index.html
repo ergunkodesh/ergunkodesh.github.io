@@ -98,7 +98,7 @@
       </div>
       <div class="shared">
         <h3>At the building, either day</h3>
-        <p>Services run from 10&nbsp;AM to noon. There is plenty of parking around the building, and the ramp is on the west side.</p>
+        <p>There is plenty of parking around the building, and the ramp is on the west side.</p>
       </div>
     </section>
 
@@ -132,7 +132,7 @@
 
       document.querySelectorAll('[data-weekday]').forEach(function (line) {
         var days = (line.dataset.weekday - date(0).getUTCDay() + 7) % 7;
-        if (days === 0 && now.hour >= 12) days = 7; // services end at noon
+        if (days === 0 && now.hour >= 12) days = 7; // from noon on, name next week
         while ((line.dataset.except || '').indexOf(iso(days)) !== -1) days += 7;
         line.textContent = (days === 0 ? 'Today, ' : 'Next: ') +
           date(days).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' });

@@ -38,7 +38,7 @@ Change a fact here only after it changes there.
 
 | Fact | Source |
 |---|---|
-| Services 10 AM to noon, Saturday and Sunday | Events pages of bethmessiah.us and anchorfalls.org |
+| Services start at 10 AM, Saturday and Sunday. Never give an ending time: Anchor Falls is usually done closer to 11, Beth Messiah closer to noon | Events pages of both sites for the start; Jason, 2026-12-23, for the ending |
 | What the service is like, children, what to wear, parking, ramp | "I'm New" pages of both sites |
 | 1981, North Milwaukee Christian Center, 2006, sister congregation | anchorfalls.org/about |
 | Phones and address | Both sites and the design system |
