@@ -10,6 +10,7 @@ Read `SITE.md` (what each page is for, where facts come from) and `DESIGN.md` (h
 - `sed/` is generated from SEDDashboard-v2. Never edit it here.
 - `404.html` also returns SED Dashboard addresses to the app. Keep the redirect limited to `/sed`; when it covered every path, a mistyped address reloaded forever.
 - `/prayer-video/` is unlisted. Do not link to it, and read its README first.
+- `/preview/anchorfallschurch/` and `/preview/bethmessiah/` are unlisted design previews of the two church websites. Keep them `noindex`, and do not link to them. Their message lists are a copy from December 23, 2026.
 - Folders that start with an underscore are not published. Neither are Markdown files with `published: false`.
 
 ## Checks

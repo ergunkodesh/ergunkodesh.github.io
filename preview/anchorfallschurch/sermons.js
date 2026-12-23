@@ -1,0 +1,261 @@
+// Message list for Anchor Falls Church and Beth Messiah. README.md says how to use it.
+//
+//   <div id="sermons-anchorfalls"><a href="...">Watch our messages on YouTube</a></div>
+//   <script src="sermons.js" defer></script>
+//
+// What is inside the div stays on the page until the list is ready, and for good
+// if the list can't be loaded.
+(() => {
+  const base = new URL('.', document.currentScript.src);
+
+  const churches = {
+    anchorfalls: {
+      kind: 'video',
+      feed: 'data/anchorfalls.json',
+      posted: 'Posted ', // the source dates a message when it goes online, not when it was given
+      all: ['https://www.youtube.com/@anchorfallschurch/videos', 'All messages on YouTube'],
+      stills: false, // true shows a frame of the video in place of the church's thumbnail
+    },
+    bethmessiah: {
+      kind: 'audio',
+      feed: 'data/bethmessiah.json',
+      // On its own website the list comes straight from Tithely's podcast feed, always current.
+      live: { host: /(^|\.)bethmessiah\.us$/, path: '/podcasts/messages.rss' },
+      posted: '',
+      all: ['https://bethmessiah.us/podcasts/messages', 'All messages on bethmessiah.us'],
+      photo: {
+        src: 'img/beth-messiah-service-1200.jpg', small: 'img/beth-messiah-service-640.jpg',
+        alt: 'The Torah scroll, in its blue cover, carried through the congregation at Beth Messiah',
+      },
+    },
+  };
+
+  const FIRST = 9;
+  const STEP = 12;
+  const play = '<svg viewBox="0 0 8 9" aria-hidden="true"><path d="M0 0l8 4.5L0 9z"/></svg>';
+
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [name, value] of Object.entries(props)) {
+      if (value === undefined) continue;
+      if (name in node && name !== 'list') node[name] = value; else node.setAttribute(name, value);
+    }
+    node.append(...children.filter((c) => c !== undefined && c !== ''));
+    return node;
+  }
+  const icon = () => document.createRange().createContextualFragment(play);
+  const curly = (s) => s.replace(/(^|[\s([“])"/g, '$1“').replace(/"/g, '”')
+    .replace(/(^|[\s([“])'/g, '$1‘').replace(/'/g, '’')
+    .replace(/(\S) (\S{1,4})$/, '$1\u00a0$2').replace(/(\d) (?=\S)/g, '$1\u00a0');
+  const when = (date, options) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options }).format(new Date(`${date}T00:00Z`));
+  const long = (date) => when(date, { month: 'long', day: 'numeric', year: 'numeric' }).replace(' ', '\u00a0');
+  const https = (url) => (/^https:\/\//.test(url ?? '') ? url : undefined);
+
+  async function get(url) {
+    const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    if (!res.ok) throw new Error(`${url} answered ${res.status}`);
+    return res;
+  }
+
+  async function fromPodcast(path) {
+    const xml = new DOMParser().parseFromString(await (await get(path)).text(), 'text/xml');
+    return [...xml.querySelectorAll('item')].map((item) => {
+      const read = (tag) => item.getElementsByTagName(tag)[0]?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+      const date = new Date(read('pubDate'));
+      return {
+        title: read('title'), speaker: read('itunes:author'), link: read('link'),
+        date: Number.isNaN(+date) ? '' : new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(date),
+        audio: item.querySelector('enclosure')?.getAttribute('url'),
+      };
+    });
+  }
+
+  async function load(church) {
+    const saved = async () => (await (await get(new URL(church.feed, base))).json()).messages;
+    let list;
+    if (church.live?.host.test(location.hostname)) {
+      list = await fromPodcast(church.live.path).catch(() => []);
+    }
+    if (!list?.length) list = await saved();
+    list = list.filter((m) => m.title && /^\d{4}-\d\d-\d\d$/.test(m.date)
+      && (church.kind === 'video' ? /^[\w-]{11}$/.test(m.video) : https(m.audio)));
+    if (!list.length) throw new Error('no messages');
+    return list.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  }
+
+  // YouTube keeps every picture in four sizes. Two have black bars, which the 16:9 crop removes.
+  function picture(message, church, sizes, loading) {
+    const names = church.stills ? ['mq2', 'hq2', 'sd2', 'maxres2'] : ['mqdefault', 'hqdefault', 'sddefault', 'maxresdefault'];
+    const at = (name) => `https://i.ytimg.com/vi/${message.video}/${name}.jpg`;
+    const img = el('img', { alt: '', loading, sizes, srcset: names.map((n, i) => `${at(n)} ${[320, 480, 640, 1280][i]}w`).join(', '), src: at(names[2]) });
+    let plain = false;
+    img.addEventListener('error', () => {
+      if (plain) { img.remove(); return; }
+      plain = true; // a few videos have no largest size
+      img.removeAttribute('srcset');
+      img.src = at('hqdefault');
+    });
+    return img;
+  }
+
+  function player(message, failed) {
+    const box = el('audio', { controls: true, preload: 'none', src: https(message.audio) });
+    box.setAttribute('aria-label', `${message.title}, ${message.speaker}`);
+    box.addEventListener('error', () => {
+      const link = https(message.link);
+      box.replaceWith(el('p', { className: 'trouble', role: 'status' }, 'This recording didn’t load. ',
+        link ? el('a', { href: link }, 'Try it on the message’s own page') : 'Please try again later.'));
+      failed?.();
+    });
+    return box;
+  }
+
+  function build(root, church, messages) {
+    const video = church.kind === 'video';
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const [newest] = messages;
+    const recent = Date.now() - new Date(newest.date) < 22 * 864e5;
+    const by = (m, date, gap) => el('p', { className: 'by' }, m.speaker, m.speaker ? gap : '', date);
+
+    const shell = el('div', { className: church.kind });
+    const screen = el('div', { className: 'screen' });
+    const words = el('div', { className: 'words' });
+    const actions = el('div', { className: 'actions' });
+    const stage = el('section', { className: 'stage' }, video ? el('div', {}, screen, actions) : screen, words);
+    stage.setAttribute('aria-labelledby', 'now');
+
+    function show(message, from) {
+      const title = el('h2', { id: 'now', tabIndex: -1 }, curly(message.title));
+      const label = el('p', { className: 'label' }, from ? 'Now playing' : recent ? 'Latest message' : 'From our messages');
+      words.replaceChildren(label, title, by(message, church.posted + long(message.date), el('br')), message.summary ? el('p', {}, curly(message.summary)) : '');
+      if (!video) {
+        words.append(player(message));
+        const { src, small, alt } = church.photo;
+        screen.replaceChildren(el('img', { alt, sizes: '(min-width: 60rem) 50vw, 100vw', srcset: `${new URL(small, base)} 640w, ${new URL(src, base)} 1200w`, src: new URL(src, base).href }));
+        return;
+      }
+      const watch = `https://www.youtube.com/watch?v=${message.video}`;
+      const start = () => {
+        // Nothing is loaded from the player until this tap.
+        const frame = el('iframe', {
+          title: `Video: ${message.title}`, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowFullscreen: true,
+          referrerPolicy: 'strict-origin-when-cross-origin',
+          src: `https://www.youtube-nocookie.com/embed/${message.video}?autoplay=1&rel=0&playsinline=1`,
+        });
+        screen.replaceChildren(frame);
+        label.textContent = 'Now playing';
+        actions.querySelector('button.button')?.remove();
+      };
+      actions.replaceChildren(el('a', { href: watch }, 'Watch on YouTube'));
+      if (from) {
+        actions.append(el('button', { type: 'button', className: 'plain', onclick: () => { from.focus({ preventScroll: true }); from.closest('.tile').scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); } }, 'Back to the list'));
+        start();
+        stage.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
+        title.focus({ preventScroll: true });
+      } else {
+        actions.prepend(el('button', { type: 'button', className: 'button', onclick: () => { start(); title.focus({ preventScroll: true }); } }, icon(), 'Play this message'));
+        const pic = picture(message, church, '(min-width: 60rem) 60vw, 100vw', 'eager');
+        pic.style.cursor = 'pointer';
+        pic.addEventListener('click', () => actions.querySelector('button.button').click());
+        screen.replaceChildren(pic);
+      }
+    }
+
+    function tile(message) {
+      const link = el('a', { href: `https://www.youtube.com/watch?v=${message.video}` }, curly(message.title));
+      link.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        show(message, link);
+      });
+      const sign = el('span', { className: 'sign' }, icon(), message.minutes ? `${message.minutes} min` : '');
+      return el('li', { className: 'tile' },
+        el('div', { className: 'pic' }, picture(message, church, '(min-width: 60rem) 22rem, (min-width: 36rem) 50vw, 45vw', 'lazy'), sign),
+        el('div', {}, el('h3', {}, link),
+          by(message, church.posted + when(message.date, { month: 'short', day: 'numeric', year: 'numeric' }), el('br'))));
+    }
+
+    let playing;
+    function row(message) {
+      const button = el('button', { type: 'button', className: 'button listen' }, icon(), 'Listen');
+      button.setAttribute('aria-label', `Listen to ${message.title}`);
+      const item = el('li', {}, el('div', {}, el('h4', {}, curly(message.title)), 
+        by(message, when(message.date, { month: 'long', day: 'numeric' }), ', ')), button);
+      button.addEventListener('click', () => {
+        playing?.();
+        const box = player(message, () => { button.hidden = false; }); // Listen comes back, to try again
+        item.append(box);
+        button.hidden = true;
+        playing = () => { item.querySelector('audio, .trouble')?.remove(); button.hidden = false; };
+        words.querySelector('audio')?.pause();
+        box.play().catch(() => {});
+        box.focus();
+      });
+      return item;
+    }
+
+    const earlier = messages.slice(1);
+    const list = el('div');
+    const count = el('p', { className: 'count' });
+    count.setAttribute('role', 'status');
+    const search = el('input', { type: 'search', autocomplete: 'off' });
+    const speakers = [...new Set(earlier.map((m) => m.speaker).filter(Boolean))].sort();
+    const who = el('select', {}, el('option', { value: '' }, 'Everyone'), ...speakers.map((s) => el('option', {}, s)));
+    const more = el('button', { type: 'button', className: 'button more' });
+    let shown = FIRST;
+
+    const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase();
+    function draw(focusFrom) {
+      const terms = fold(search.value).split(/\s+/).filter(Boolean);
+      const narrowed = Boolean(terms.length || who.value);
+      const found = (narrowed ? messages : earlier).filter((m) => (!who.value || m.speaker === who.value)
+        && terms.every((t) => fold(`${m.title} ${m.speaker} ${m.summary ?? ''} ${long(m.date).replace('\u00a0', ' ')}`).includes(t)));
+      const visible = found.slice(0, shown);
+      playing = undefined;
+      if (video) list.replaceChildren(el('ul', { className: 'tiles' }, ...visible.map(tile)));
+      else {
+        const months = Map.groupBy ? Map.groupBy(visible, (m) => m.date.slice(0, 7))
+          : visible.reduce((all, m) => all.set(m.date.slice(0, 7), [...(all.get(m.date.slice(0, 7)) ?? []), m]), new Map());
+        list.replaceChildren(...[...months.values()].map((group) => el('section', { className: 'month' },
+          el('h3', {}, when(group[0].date, { month: 'long', year: 'numeric' })), el('ul', {}, ...group.map(row)))));
+      }
+      count.textContent = !narrowed ? '' : found.length ? `${found.length} ${found.length === 1 ? 'message' : 'messages'} found` : 'No messages found. Try another word or speaker.';
+      count.hidden = !narrowed;
+      const left = found.length - visible.length;
+      more.hidden = !left;
+      more.textContent = `Show ${Math.min(left, STEP)} more`;
+      if (focusFrom !== undefined) list.querySelectorAll('.tile a, .listen')[focusFrom]?.focus();
+    }
+    more.addEventListener('click', () => { const from = shown; shown += STEP; draw(from); });
+    for (const box of [search, who]) box.addEventListener('input', () => { shown = FIRST; draw(); });
+
+    const find = el('div', { className: 'find' }, el('label', {}, 'Search messages', search), el('label', {}, 'Speaker', who));
+    find.setAttribute('role', 'search');
+    const rest = el('section', { className: 'earlier' }, el('div', { className: 'top' }, el('h2', { id: 'earlier' }, 'Earlier messages'), find),
+      count, list, el('div', { className: 'actions' }, more, el('a', { href: church.all[0], className: 'more' }, church.all[1])));
+    rest.setAttribute('aria-labelledby', 'earlier');
+    show(newest);
+    draw();
+    shell.append(stage, rest);
+    root.append(shell);
+  }
+
+  async function start(place, church) {
+    try {
+      const [css, messages] = await Promise.all([get(new URL('sermons.css', base)).then((r) => r.text()), load(church)]);
+      for (const [family, weight, file] of [['Sermons Montserrat', '700', 'montserrat-bold'], ['Sermons Mulish', '400', 'mulish-regular'], ['Sermons Mulish', '700', 'mulish-bold']]) {
+        document.fonts.add(new FontFace(family, `url("${new URL(`fonts/${file}.woff2`, base)}") format("woff2")`, { weight, display: 'swap' }));
+      }
+      const root = place.attachShadow({ mode: 'open' });
+      root.append(el('style', {}, css));
+      build(root, church, messages);
+    } catch (error) {
+      console.warn('Message list not shown:', error.message); // the text already in the page stays
+    }
+  }
+
+  for (const [name, church] of Object.entries(churches)) {
+    const place = document.getElementById(`sermons-${name}`);
+    if (place) start(place, church);
+  }
+})();

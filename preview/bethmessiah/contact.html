@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Contact | Beth Messiah</title>
+  <meta name="description" content="Call, email or visit Beth Messiah in Menomonee Falls, Wisconsin.">
+  <link rel="icon" href="img/logo-beth-messiah-icon-navy.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/montserrat-300-800.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the page</a>
+  <aside class="notice" aria-label="About this page">This is a design preview. Beth Messiah’s website is <a href="https://bethmessiah.us">bethmessiah.us</a>.</aside>
+  <header class="top">
+    <a class="logo" href="index.html"><img src="img/logo-beth-messiah-horizontal-navy.svg" width="375" height="145" alt="Beth Messiah, home"></a>
+    <a class="give" href="give.html">Give</a>
+    <button class="menubutton" type="button" popovertarget="menu">Menu</button>
+    <nav class="menu" id="menu" popover aria-label="Main">
+      <button class="menubutton close" type="button" popovertarget="menu" popovertargetaction="hide">Close</button>
+      <ul>
+        <li><a href="im-new.html">I’m New</a></li>
+        <li><a href="messages.html">Messages</a></li>
+        <li><a href="ministries.html">Ministries</a></li>
+        <li><a href="events.html">Events</a></li>
+        <li><a href="about.html">About</a></li>
+        <li><a href="contact.html" aria-current="page">Contact</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+    <h1 class="head">Contact</h1>
+    <div class="reach">
+      <div class="ways">
+        <h2>Call or email</h2>
+        <p class="large"><a class="nb" href="tel:+14143953043">(414) 395-3043</a></p>
+        <p class="large"><a href="mailto:info@bethmessiah.us">info@<wbr>bethmessiah.us</a></p>
+        <h2>Come on Shabbat</h2>
+        <p class="large">Saturdays at 10&nbsp;AM</p>
+        <p>N84W16971 Menomonee Ave<br>Menomonee Falls, WI&nbsp;53051<br><a href="https://maps.app.goo.gl/VHn6h7sJ9tdkq96u7">Get directions</a></p>
+        <p>There’s accessible parking with a ramp. Call us to ask which side of the building it’s&nbsp;on.</p>
+      </div>
+      <section aria-labelledby="write">
+        <h2 id="write">Send a message</h2>
+        <p>This form is part of the design preview. It doesn’t send anything.</p>
+        <form class="form" method="dialog" id="form">
+          <label>Name <input name="name" autocomplete="name" required></label>
+          <label>Email <input name="email" type="email" autocomplete="email" required></label>
+          <label>Message <textarea name="message" required></textarea></label>
+          <button class="button" type="submit">Send</button>
+          <p role="status"></p>
+        </form>
+      </section>
+    </div>
+    <script>
+      document.getElementById('form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        event.target.querySelector('[role=status]').textContent = 'Nothing was sent, because this is a preview. On the finished site, your message would go to the Beth Messiah office.';
+      });
+    </script>
+  </main>
+
+  <div class="stripes"></div>
+  <footer class="foot">
+    <div class="come">
+      <p class="place">Shabbat service<br>Saturdays at 10&nbsp;AM</p>
+      <p class="address">N84W16971 Menomonee Ave<br>Menomonee Falls, WI&nbsp;53051</p>
+      <p><a class="button" href="https://maps.app.goo.gl/VHn6h7sJ9tdkq96u7">Get directions</a></p>
+    </div>
+    <div class="end">
+      <img src="img/logo-beth-messiah-horizontal-white.svg" width="375" height="145" alt="Beth Messiah" loading="lazy">
+      <nav aria-label="Footer">
+        <ul>
+          <li><a href="im-new.html">I’m New</a></li>
+          <li><a href="messages.html">Messages</a></li>
+          <li><a href="ministries.html">Ministries</a></li>
+          <li><a href="events.html">Events</a></li>
+          <li><a href="about.html">About</a></li>
+          <li><a href="contact.html">Contact</a></li>
+          <li><a href="give.html">Give</a></li>
+        </ul>
+      </nav>
+      <ul>
+        <li><a href="tel:+14143953043">(414) 395-3043</a></li>
+        <li><a href="mailto:info@bethmessiah.us">info@bethmessiah.us</a></li>
+        <li><a href="https://www.facebook.com/profile.php?id=100088844064051">Facebook</a></li>
+        <li><a href="https://www.instagram.com/beth.messiah/">Instagram</a></li>
+        <li><a href="https://www.youtube.com/channel/UC6Uiq2go-w4VMPV6MrqxVkA/videos">YouTube</a></li>
+      </ul>
+      <p>We share the building with our sister congregation, <a href="../anchorfallschurch/">Anchor Falls Church</a>, which meets on Sundays.</p>
+    </div>
+    <p class="fine">© 2026 Beth Messiah. This is a design preview. The congregation’s website is <a href="https://bethmessiah.us">bethmessiah.us</a>.</p>
+  </footer>
+</body>
+</html>
