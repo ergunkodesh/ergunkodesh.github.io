@@ -7,13 +7,14 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import notFound from './404.check.mjs';
+import prayer from './prayer.check.mjs';
 import speaker from './speaker.check.mjs';
 import { serve } from './serve.mjs';
 
 const require = createRequire(import.meta.url);
 const playwright = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 
-const checks = [notFound, speaker].flatMap(Object.entries);
+const checks = [notFound, speaker, prayer].flatMap(Object.entries);
 
 const only = process.argv[2];
 const site = await serve();

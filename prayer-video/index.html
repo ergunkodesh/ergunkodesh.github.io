@@ -22,7 +22,7 @@
             --secondary: #57687A;
             --section: #EEF2F6;
             --border: #919AA4;
-            --focus: #6AB5FF;
+            --focus: #2C3E50;
             --error: #A3261C;
             --white: #FFFFFF;
         }
@@ -409,8 +409,13 @@
             namesInput.addEventListener('input', function () {
                 if (namesInput.getAttribute('aria-invalid') === 'true') validateNames();
             });
-            emailsInput.addEventListener('blur', function () {
-                if (emailsInput.getAttribute('aria-invalid') === 'true') validateEmails();
+            // Not on blur: clearing the message then moves the Send button out from under
+            // the tap that caused it. While the address is still wrong, leave the message
+            // alone so a screen reader does not read it again at every letter.
+            emailsInput.addEventListener('input', function () {
+                var list = splitEmails(emailsInput.value);
+                var ok = list.length > 0 && list.every(function (e) { return EMAIL_RE.test(e); });
+                if (ok && emailsInput.getAttribute('aria-invalid') === 'true') validateEmails();
             });
 
             function showSendError() {
