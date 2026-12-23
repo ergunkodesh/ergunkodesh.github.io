@@ -6,13 +6,14 @@
 // The folder name starts with an underscore so GitHub Pages does not publish it.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import * as notFound from './404.check.mjs';
+import notFound from './404.check.mjs';
+import speaker from './speaker.check.mjs';
 import { serve } from './serve.mjs';
 
 const require = createRequire(import.meta.url);
 const playwright = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 
-const checks = [notFound].flatMap((file) => Object.entries(file.default));
+const checks = [notFound, speaker].flatMap(Object.entries);
 
 const only = process.argv[2];
 const site = await serve();

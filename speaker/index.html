@@ -354,6 +354,42 @@
                 return 'sub_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
             }
 
+            // Only {status:'success'} means the files were saved. After a completed POST,
+            // Apps Script can redirect the browser to an address that answers 404, 405, an
+            // HTML page or doGet's {status:'ok'}, and a failed upload can look the same.
+            // So on an unclear reply, send the same submission again: the script knows a
+            // submissionId it has already saved and answers success without saving twice.
+            // Resolves to the reply, or null if none of the tries could be confirmed.
+            const RESEND_DELAYS_MS = [3000, 8000];
+
+            async function sendUntilConfirmed(payload) {
+                for (let attempt = 0; ; attempt++) {
+                    const response = await fetch(config.googleScriptUrl, {
+                        method: 'POST',
+                        redirect: 'follow',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    let result = null;
+                    try {
+                        result = JSON.parse(await response.text());
+                    } catch (parseErr) {
+                        result = null;
+                    }
+
+                    if (result && result.status === 'success') return result;
+                    if (result && result.status === 'error') {
+                        throw new Error(result.message || 'An unknown server error occurred.');
+                    }
+                    if (!response.ok && response.status !== 404 && response.status !== 405) {
+                        throw new Error('Network response was not ok (' + response.status + ').');
+                    }
+                    if (attempt === RESEND_DELAYS_MS.length) return null;
+                    await new Promise((resolve) => setTimeout(resolve, RESEND_DELAYS_MS[attempt]));
+                }
+            }
+
             async function kickProcessor(submissionId) {
                 try {
                     await fetch(config.googleScriptUrl, {
@@ -452,52 +488,31 @@
                         additionalFiles: additionalFilesData
                     };
 
-                    const response = await fetch(config.googleScriptUrl, {
-                        method: 'POST',
-                        redirect: 'follow',
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify(payload)
-                    });
+                    const result = await sendUntilConfirmed(payload);
 
-                    const rawText = await response.text();
-                    let result = null;
-                    try {
-                        result = JSON.parse(rawText);
-                    } catch (parseErr) {
-                        result = null;
-                    }
-
-                    if (result && result.status === 'error') {
-                        throw new Error(result.message || 'An unknown server error occurred.');
-                    }
-
-                    // GAS doPost often 302s to macros/echo; the browser GET may be
-                    // {status:'ok'} (live doGet), 404, 405, or empty/non-JSON after a
-                    // completed POST. Treat those as upload ACK, not a network failure.
-                    const uploadAck =
-                        (result && result.status === 'success') ||
-                        (result && result.status === 'ok') ||
-                        response.status === 404 ||
-                        response.status === 405 ||
-                        (response.ok && !result);
-
-                    if (uploadAck) {
+                    if (result) {
                         void kickProcessor(payload.submissionId);
                         const ackMessage =
-                            (result && result.message) ||
+                            result.message ||
                             'Upload complete — you\'re done. The media team is notified after slide text and scripture processing finish.';
                         showStatus(
                             'success',
                             'Upload complete',
                             ackMessage +
-                            (result && result.duplicate ? ' (This matched a previous submission and was not duplicated.)' : '') +
                             '<p class="mt-2 text-xs text-green-900/80">Media is notified after slide text processing finishes — not on the raw upload alone.</p>'
                         );
                         form.reset();
                         serviceDateInput.value = getNextServiceDate();
                         additionalFilesList.innerHTML = '';
                     } else {
-                        throw new Error('Network response was not ok (' + response.status + ').');
+                        // Keep the form filled in, so nothing has to be typed again.
+                        showStatus(
+                            'warning',
+                            'We could not confirm your upload',
+                            'Your files may not have reached us. Please email them to <a class="underline font-semibold" href="' +
+                            fallbackMailto(speakerName, sermonTitle, serviceDate) + '">' + fallbackEmail +
+                            '</a> so Media has them.'
+                        );
                     }
                 } catch (error) {
                     const mailto = fallbackMailto(speakerName, sermonTitle, serviceDate);
